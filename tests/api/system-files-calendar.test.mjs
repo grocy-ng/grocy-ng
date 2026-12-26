@@ -48,6 +48,22 @@ describe('files', () => {
         await api('GET', path(name), undefined, 404);
     });
 
+    test('cannot run script when opened', async () => {
+        const name = `${uniqueName('file')}.html`;
+        assert.equal((await upload(name, '<!doctype html><script>alert(1)</script>')).status, 204);
+        const { headers } = await fetch(`${BASE_URL}/api${path(name)}`);
+        assert.match(headers.get('content-disposition'), /^attachment/);
+        assert.equal(headers.get('content-security-policy'), 'sandbox');
+        assert.equal(headers.get('x-content-type-options'), 'nosniff');
+        await api('DELETE', path(name));
+    });
+
+    test('reject a file type the group does not take', async () => {
+        for (const group of ['equipmentmanuals', 'productpictures', 'recipepictures', 'userpictures']) {
+            await api('PUT', `/files/${group}/${Buffer.from('a.html').toString('base64')}`, undefined, 400);
+        }
+    });
+
     test('reject an unknown group', async () => {
         await api('GET', `/files/nonsense/${Buffer.from('a.txt').toString('base64')}`, undefined, 404);
         await api('DELETE', `/files/nonsense/${Buffer.from('a.txt').toString('base64')}`, undefined, 400);

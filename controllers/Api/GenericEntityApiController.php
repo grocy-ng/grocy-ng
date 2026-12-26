@@ -110,7 +110,8 @@ class GenericEntityApiController extends BaseApiController
 			}
 
 			$row = $this->DB->{$args['entity']}($args['objectId']);
-			if ($row == null)
+			$isForeignApiKey = $args['entity'] == 'api_keys' && $row != null && $row->user_id != GROCY_USER_ID && !User::HasPermissions(User::PERMISSION_ADMIN);
+			if ($row == null || $isForeignApiKey)
 			{
 				return $this->GenericErrorResponse($response, 'Object not found', 400);
 			}

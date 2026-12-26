@@ -45,6 +45,10 @@ class ExceptionController extends BaseApiController
 			{
 				$status = $exception->getCode();
 			}
+			elseif ($exception instanceof \DomainException)
+			{
+				$status = 400;
+			}
 
 			$data = [
 				'error_message' => $exception->getMessage()

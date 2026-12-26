@@ -70,6 +70,8 @@ class RecipesApiController extends BaseApiController
 
 	public function CopyRecipe(Request $request, Response $response, array $args)
 	{
+		User::CheckPermission($request, User::PERMISSION_RECIPES);
+
 		try
 		{
 			return $this->ApiResponse($response, [

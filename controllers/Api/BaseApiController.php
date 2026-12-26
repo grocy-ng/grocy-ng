@@ -67,6 +67,11 @@ class BaseApiController extends BaseController
 		{
 			$parts = explode(':', $query['order']);
 
+			if (!preg_match('/^' . self::PATTERN_FIELD . '$/D', $parts[0]))
+			{
+				throw new \DomainException('Invalid sort column');
+			}
+
 			if (count($parts) == 1)
 			{
 				$data = $data->orderBy($parts[0]);
@@ -75,7 +80,7 @@ class BaseApiController extends BaseController
 			{
 				if ($parts[1] != 'asc' && $parts[1] != 'desc')
 				{
-					throw new \Exception('Invalid sort order ' . $parts[1]);
+					throw new \DomainException('Invalid sort order ' . $parts[1]);
 				}
 
 				$data = $data->orderBy($parts[0], $parts[1]);
