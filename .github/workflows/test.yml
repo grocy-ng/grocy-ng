@@ -1,0 +1,21 @@
+name: Test
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  api:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t grocy-ng:test .
+      - run: docker run -d --name grocy -e GROCY_DISABLE_AUTH=true -p 127.0.0.1:8080:80 grocy-ng:test
+      - run: node --test tests/api/*.test.mjs
+      - if: failure()
+        run: docker logs grocy
