@@ -224,16 +224,24 @@ class BaseApiController extends BaseController
 			// Maybe also possible through HTMLPurifier config (http://htmlpurifier.org/live/configdoc/plain.html)
 			if (!is_bool($value) && !is_array($value))
 			{
-				$value = self::$htmlPurifierInstance->purify($value);
-
-				// Allow some special chars
-				// Maybe also possible through HTMLPurifier config (http://htmlpurifier.org/live/configdoc/plain.html)
-				$value = str_replace('&amp;', '&', $value);
-				$value = str_replace('&gt;', '>', $value);
-				$value = str_replace('&lt;', '<', $value);
+				$value = $this->PurifyHtml($value);
 			}
 		}
 
 		return $requestBody;
+	}
+
+	private function PurifyHtml($value): string
+	{
+		$parts = preg_split('/(<[^>]*>)/', self::$htmlPurifierInstance->purify($value), -1, PREG_SPLIT_DELIM_CAPTURE);
+
+		// Allow some special chars, but only in text (odd parts are tags) and never where `<` would start a tag
+		for ($i = 0; $i < count($parts); $i += 2)
+		{
+			$parts[$i] = str_replace(['&amp;', '&gt;'], ['&', '>'], $parts[$i]);
+			$parts[$i] = preg_replace('/&lt;(?=[\s\d=-])/', '<', $parts[$i]);
+		}
+
+		return implode('', $parts);
 	}
 }

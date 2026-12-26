@@ -69,3 +69,35 @@ describe('input validation', () => {
         await rejects('POST', '/objects/locations', JSON.stringify({ name }));
     });
 });
+
+describe('HTML sanitization', () => {
+    before(() => waitForApp());
+
+    const store = async description => {
+        const id = await create('locations', { description });
+        return (await api('GET', `/objects/locations/${id}`)).description;
+    };
+
+    test('does not rebuild markup from entities', async () => {
+        for (const description of [
+            '&lt;img src=x onerror="alert(1)"&gt;',
+            '&amp;lt;img src=x onerror="alert(1)"&amp;gt;',
+            '&lt;svg/onload=alert(1)&gt;'
+        ]) assert.doesNotMatch(await store(description), /<(img|svg)[^>]*on/, JSON.stringify(description));
+    });
+
+    test('keeps entities inside link targets', async () => {
+        for (const description of [
+            '<a href="javascript&amp;colon;alert(1)">x</a>',
+            '<a href="&amp;#106;avascript:alert(1)">x</a>'
+        ]) assert.doesNotMatch(await store(description), /href="(javascript&colon;|&#106;)/);
+    });
+
+    test('keeps special characters in text', async () => {
+        for (const text of ['M&M', 'a < 5 > 3', '<= 2 <- x', '<p>Ben & Jerry</p>']) assert.equal(await store(text), text);
+    });
+
+    test('does not leave a bare "<" that a following value could turn into a tag', async () => {
+        assert.equal(await store('a &lt;'), 'a &lt;');
+    });
+});
