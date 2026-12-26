@@ -16,9 +16,9 @@ before(async () => {
     await create('product_barcodes', { name: undefined, product_id: product, barcode });
     const
         [booking] = await add(product, 2, { price: 1.5, best_before_date: '2000-01-01', note: 'note' }),
-        [entry] = await api('GET', `/stock/products/${product}/entries`);
-    // So that every list of /stock/volatile has an item to check
-    const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+        [entry] = await api('GET', `/stock/products/${product}/entries`),
+        // So that every list of /stock/volatile has an item to check
+        tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
     await add(await createProduct(), 1, { best_before_date: tomorrow });
     await add(await createProduct({ due_type: 2 }), 1, { best_before_date: '2000-01-01' });
     const recipe = await create('recipes');
