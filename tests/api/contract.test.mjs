@@ -15,6 +15,10 @@ before(async () => {
 	await create('product_barcodes', { name: undefined, product_id: product, barcode });
 	const [booking] = await add(product, 2, { price: 1.5, best_before_date: '2000-01-01', note: 'note' });
 	const [entry] = await api('GET', `/stock/products/${product}/entries`);
+	// So that every list of /stock/volatile has an item to check
+	const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+	await add(await createProduct(), 1, { best_before_date: tomorrow });
+	await add(await createProduct({ due_type: 2 }), 1, { best_before_date: '2000-01-01' });
 	const recipe = await create('recipes');
 	await create('recipes_pos', { name: undefined, recipe_id: recipe, product_id: product, amount: 1, qu_id: quantityUnitId });
 	const chore = await create('chores', { period_type: 'daily', start_date: '2030-01-01 08:00:00' });
@@ -81,7 +85,9 @@ describe('specification', () => {
 			if (!schema || template.startsWith('/objects/') || template.includes('external-lookup') || template.startsWith('/print/')) continue;
 			await t.test(template, async () => {
 				const path = template.replace(/\{(\w+)\}/g, (match, name) => ids[name] ?? { userId: 1, settingKey: 'locale' }[name] ?? match);
-				assert.deepEqual(mismatches(await api('GET', path), schema), KNOWN[template] ?? []);
+				const response = await api('GET', path);
+				if (template === '/stock/volatile') assert.ok(Object.values(response).every(list => list.length), 'an empty list');
+				assert.deepEqual(mismatches(response, schema), KNOWN[template] ?? []);
 			});
 		}
 	});

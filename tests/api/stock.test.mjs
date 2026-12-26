@@ -66,7 +66,7 @@ describe('consume', () => {
 		await assertLocations(id, { [pantryId]: 5 });
 	});
 
-	test('records the requested transaction type', { todo: 'ConsumeProduct reads transaction_type only when a transactiontype field is also sent' }, async () => {
+	test('records the requested transaction type', { todo: 'ConsumeProduct checks for transaction_type but uses the value of transactiontype' }, async () => {
 		const id = await createProduct();
 		await add(id, 2);
 		const [booking] = await post(id, 'consume', { amount: 1, transaction_type: 'inventory-correction' });
