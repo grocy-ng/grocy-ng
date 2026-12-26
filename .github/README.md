@@ -11,3 +11,33 @@
 A community-centered fork of [Grocy](https://github.com/grocy/grocy) with friendly and open-minded collaboration at heart.
 
 The upstream project README stays in [README.md](../README.md) at the repository root, and `master` follows upstream.
+
+## What this fork changes
+
+- **Built-in Docker support.** The repository has its own [Dockerfile](../Dockerfile) and [Compose file](../compose.yml), which build the image from the source you cloned.
+
+## Setup
+
+### Docker
+
+You need Git and Docker with Compose.
+
+```sh
+git clone https://github.com/grocy-ng/grocy-ng.git
+cd grocy-ng
+cp .env.example .env
+docker compose up -d --build
+```
+
+Open `http://localhost:8080` and log in with the user `admin` and the password `admin`, then change the password.
+
+Your data is in the `config` folder. Back it up before an update.
+
+To change the port, user, time zone or Grocy settings, edit `.env` and run `docker compose up -d` again. [.env.example](../.env.example) lists the common variables.
+
+To update, run:
+
+```sh
+git pull
+docker compose up -d --build
+```

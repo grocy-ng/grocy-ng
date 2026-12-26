@@ -1,0 +1,16 @@
+services:
+  grocy:
+    build: .
+    image: grocy-ng
+    ports:
+      - ${PORT:-8080}:80
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+    volumes:
+      - ./config:/config
+    restart: unless-stopped
