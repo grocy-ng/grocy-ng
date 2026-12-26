@@ -41,9 +41,9 @@ export async function createStockFixtures() {
     cellarId = await create('locations');
 }
 
-export const createProduct = data => create('products', { location_id: pantryId, qu_id_stock: quantityUnitId, qu_id_purchase: quantityUnitId, ...data });
-
 export const
+    createProduct = data => create('products', { location_id: pantryId, qu_id_stock: quantityUnitId, qu_id_purchase: quantityUnitId, ...data }),
+
     post = (productId, action, body, status = 200) => api('POST', `/stock/products/${productId}/${action}`, body, status),
     add = (productId, amount, extra) => post(productId, 'add', { amount, location_id: pantryId, ...extra }),
     entries = productId => api('GET', `/stock/products/${productId}/entries`);

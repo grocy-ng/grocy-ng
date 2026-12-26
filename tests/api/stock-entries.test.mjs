@@ -220,9 +220,9 @@ describe('label data', () => {
         await add(id, 1);
         const
             [entry] = await entries(id),
-            { name } = await api('GET', `/objects/products/${id}`);
+            { name } = await api('GET', `/objects/products/${id}`),
 
-        const product = await api('GET', `/stock/products/${id}/printlabel`);
+            product = await api('GET', `/stock/products/${id}/printlabel`);
         assert.equal(product.product, name);
         assert.equal(product.grocycode, `grcy:p:${id}`);
         const stockEntry = await api('GET', `/stock/entry/${entry.id}/printlabel`);
