@@ -43,9 +43,10 @@ export async function createStockFixtures() {
 
 export const createProduct = data => create('products', { location_id: pantryId, qu_id_stock: quantityUnitId, qu_id_purchase: quantityUnitId, ...data });
 
-export const post = (productId, action, body, status = 200) => api('POST', `/stock/products/${productId}/${action}`, body, status);
-export const add = (productId, amount, extra) => post(productId, 'add', { amount, location_id: pantryId, ...extra });
-export const entries = productId => api('GET', `/stock/products/${productId}/entries`);
+export const
+    post = (productId, action, body, status = 200) => api('POST', `/stock/products/${productId}/${action}`, body, status),
+    add = (productId, amount, extra) => post(productId, 'add', { amount, location_id: pantryId, ...extra }),
+    entries = productId => api('GET', `/stock/products/${productId}/entries`);
 
 export async function assertStock(productId, amount, opened = 0) {
     const details = await api('GET', `/stock/products/${productId}`);
