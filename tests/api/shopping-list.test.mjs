@@ -14,8 +14,9 @@ async function items(listId) {
 
 describe('products on a list', () => {
 	test('are added up and removed', async () => {
-		const list = await create('shopping_lists');
-		const id = await createProduct();
+		const
+			list = await create('shopping_lists'),
+			id = await createProduct();
 		await action('add-product', { list_id: list, product_id: id });
 		await action('add-product', { list_id: list, product_id: id, product_amount: 2 });
 		assert.deepEqual(await items(list), { [id]: 3 });
@@ -27,9 +28,10 @@ describe('products on a list', () => {
 	});
 
 	test('are removed from the requested list only', { todo: 'RemoveProductFromShoppingList ignores list_id when it looks up the item' }, async () => {
-		const first = await create('shopping_lists');
-		const second = await create('shopping_lists');
-		const id = await createProduct();
+		const
+			first = await create('shopping_lists'),
+			second = await create('shopping_lists'),
+			id = await createProduct();
 		await action('add-product', { list_id: first, product_id: id, product_amount: 2 });
 		await action('add-product', { list_id: second, product_id: id, product_amount: 2 });
 		await action('remove-product', { list_id: second, product_id: id });
@@ -48,8 +50,9 @@ describe('products on a list', () => {
 
 describe('automatic additions', () => {
 	test('add the missing amount of products below their minimum stock', async () => {
-		const list = await create('shopping_lists');
-		const id = await createProduct({ min_stock_amount: 5 });
+		const
+			list = await create('shopping_lists'),
+			id = await createProduct({ min_stock_amount: 5 });
 		await add(id, 2);
 		await action('add-missing-products', { list_id: list });
 		assert.equal((await items(list))[id], 3);
@@ -59,9 +62,10 @@ describe('automatic additions', () => {
 
 	for (const [name, dueType] of [['add-overdue-products', 1], ['add-expired-products', 2]]) {
 		test(name, async () => {
-			const list = await create('shopping_lists');
-			const due = await createProduct({ due_type: dueType });
-			const fresh = await createProduct({ due_type: dueType });
+			const
+				list = await create('shopping_lists'),
+				due = await createProduct({ due_type: dueType }),
+				fresh = await createProduct({ due_type: dueType });
 			await add(due, 3, { best_before_date: '2000-01-01' });
 			await add(fresh, 3, { best_before_date: '2999-01-01' });
 			await action(name, { list_id: list });
@@ -74,9 +78,10 @@ describe('automatic additions', () => {
 
 describe('list actions', () => {
 	async function listWithItems() {
-		const list = await create('shopping_lists');
-		const open = await createProduct();
-		const done = await createProduct();
+		const
+			list = await create('shopping_lists'),
+			open = await createProduct(),
+			done = await createProduct();
 		await action('add-product', { list_id: list, product_id: open, product_amount: 2 });
 		await create('shopping_list', { name: undefined, shopping_list_id: list, product_id: done, amount: 1, done: 1 });
 		return { list, open, done };
@@ -91,8 +96,9 @@ describe('list actions', () => {
 	});
 
 	test('copy keeps the items', async () => {
-		const { list, open, done } = await listWithItems();
-		const { created_object_id } = await action('copy', { list_id: list }, 200);
+		const
+			{ list, open, done } = await listWithItems(),
+			{ created_object_id } = await action('copy', { list_id: list }, 200);
 		assert.notEqual(Number(created_object_id), list);
 		assert.deepEqual(await items(created_object_id), { [open]: 2, [done]: 1 });
 	});

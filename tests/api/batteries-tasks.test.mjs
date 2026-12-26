@@ -7,8 +7,9 @@ before(() => waitForApp());
 
 describe('battery', () => {
 	test('charge cycles set the next charge date and can be undone', async () => {
-		const battery = await create('batteries', { charge_interval_days: 10 });
-		const details = () => api('GET', `/batteries/${battery}`);
+		const
+			battery = await create('batteries', { charge_interval_days: 10 }),
+			details = () => api('GET', `/batteries/${battery}`);
 		await api('POST', `/batteries/${battery}/charge`, { tracked_time: '2030-01-01 12:00:00' }, 200);
 		const cycle = await api('POST', `/batteries/${battery}/charge`, { tracked_time: '2030-02-01 12:00:00' }, 200);
 		assert.equal((await details()).charge_cycles_count, 2);
@@ -22,8 +23,9 @@ describe('battery', () => {
 	});
 
 	test('is listed with label data', async () => {
-		const battery = await create('batteries');
-		const current = await api('GET', '/batteries');
+		const
+			battery = await create('batteries'),
+			current = await api('GET', '/batteries');
 		assert.ok(current.some(row => Number(row.battery_id) === battery));
 		assert.equal((await api('GET', `/batteries/${battery}/printlabel`)).grocycode, `grcy:b:${battery}`);
 	});
@@ -36,9 +38,10 @@ describe('battery', () => {
 
 describe('task', () => {
 	test('is completed and undone', async () => {
-		const category = await create('task_categories');
-		const task = await create('tasks', { category_id: category });
-		const current = async () => (await api('GET', '/tasks')).find(row => Number(row.id) === task);
+		const
+			category = await create('task_categories'),
+			task = await create('tasks', { category_id: category }),
+			current = async () => (await api('GET', '/tasks')).find(row => Number(row.id) === task);
 		assert.equal((await current()).category.id, category);
 
 		await api('POST', `/tasks/${task}/complete`, { done_time: '2030-01-01 12:00:00' }, 204);

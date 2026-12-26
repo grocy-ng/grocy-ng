@@ -8,8 +8,9 @@ before(() => waitForApp());
 describe('system', () => {
 	test('reports version, time, configuration and translations', async () => {
 		assert.ok((await api('GET', '/system/info')).grocy_version.Version);
-		const now = await api('GET', '/system/time');
-		const later = await api('GET', '/system/time?offset=3600');
+		const
+			now = await api('GET', '/system/time'),
+			later = await api('GET', '/system/time?offset=3600');
 		assert.ok(later.timestamp - now.timestamp >= 3600);
 		await api('GET', '/system/time?offset=abc', undefined, 400);
 		assert.equal((await api('GET', '/system/config')).MODE, 'production');
@@ -27,12 +28,13 @@ describe('system', () => {
 });
 
 describe('files', () => {
-	const path = name => `/files/userfiles/${Buffer.from(name).toString('base64')}`;
-	const upload = (name, content) => fetch(`${BASE_URL}/api${path(name)}`, {
-		method: 'PUT',
-		headers: { 'Content-Type': 'application/octet-stream' },
-		body: content
-	});
+	const
+		path = name => `/files/userfiles/${Buffer.from(name).toString('base64')}`,
+		upload = (name, content) => fetch(`${BASE_URL}/api${path(name)}`, {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/octet-stream' },
+			body: content
+		});
 
 	test('are uploaded, downloaded and deleted', async () => {
 		const name = `${uniqueName('file')}.txt`;

@@ -10,11 +10,13 @@ before(async () => {
 	await createStockFixtures();
 	spec = await api('GET', '/openapi/specification');
 
-	const product = await createProduct({ min_stock_amount: 10 });
-	const barcode = `contract-${Date.now()}`;
+	const
+		product = await createProduct({ min_stock_amount: 10 }),
+		barcode = `contract-${Date.now()}`;
 	await create('product_barcodes', { name: undefined, product_id: product, barcode });
-	const [booking] = await add(product, 2, { price: 1.5, best_before_date: '2000-01-01', note: 'note' });
-	const [entry] = await api('GET', `/stock/products/${product}/entries`);
+	const
+		[booking] = await add(product, 2, { price: 1.5, best_before_date: '2000-01-01', note: 'note' }),
+		[entry] = await api('GET', `/stock/products/${product}/entries`);
 	// So that every list of /stock/volatile has an item to check
 	const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
 	await add(await createProduct(), 1, { best_before_date: tomorrow });
@@ -69,13 +71,14 @@ function mismatches(value, schema, path = '$', strict = false) {
 
 describe('specification', () => {
 	test('documents exactly the API routes', async () => {
-		const source = await readFile(new URL('../../routes.php', import.meta.url), 'utf8');
-		const normalize = (method, path) => `${method.toUpperCase()} ${path.replace(/\{[^}]+\}/g, '{}')}`;
-		const routes = [...source.slice(source.indexOf("$app->group('/api'")).matchAll(/\$group->(get|post|put|delete)\('([^']+)'/gi)]
-			.map(([, method, path]) => normalize(method, path))
-			.filter(route => route !== 'GET /openapi/specification');
-		const documented = Object.entries(spec.paths).flatMap(([path, operations]) =>
-			Object.keys(operations).map(method => normalize(method, path)));
+		const
+			source = await readFile(new URL('../../routes.php', import.meta.url), 'utf8'),
+			normalize = (method, path) => `${method.toUpperCase()} ${path.replace(/\{[^}]+\}/g, '{}')}`,
+			routes = [...source.slice(source.indexOf("$app->group('/api'")).matchAll(/\$group->(get|post|put|delete)\('([^']+)'/gi)]
+				.map(([, method, path]) => normalize(method, path))
+				.filter(route => route !== 'GET /openapi/specification'),
+			documented = Object.entries(spec.paths).flatMap(([path, operations]) =>
+				Object.keys(operations).map(method => normalize(method, path)));
 		assert.deepEqual(documented.sort(), routes.sort());
 	});
 
@@ -84,8 +87,9 @@ describe('specification', () => {
 			const schema = operations.get?.responses?.['200']?.content?.['application/json']?.schema;
 			if (!schema || template.startsWith('/objects/') || template.includes('external-lookup') || template.startsWith('/print/')) continue;
 			await t.test(template, async () => {
-				const path = template.replace(/\{(\w+)\}/g, (match, name) => ids[name] ?? { userId: 1, settingKey: 'locale' }[name] ?? match);
-				const response = await api('GET', path);
+				const
+					path = template.replace(/\{(\w+)\}/g, (match, name) => ids[name] ?? { userId: 1, settingKey: 'locale' }[name] ?? match),
+					response = await api('GET', path);
 				if (template === '/stock/volatile') assert.ok(Object.values(response).every(list => list.length), 'an empty list');
 				assert.deepEqual(mismatches(response, schema), KNOWN[template] ?? []);
 			});

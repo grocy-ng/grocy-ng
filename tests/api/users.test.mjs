@@ -5,8 +5,9 @@ import { api, uniqueName, waitForApp } from './helpers.mjs';
 
 before(() => waitForApp());
 
-const userData = username => ({ username, first_name: 'First', last_name: 'Last', password: 'password', picture_file_name: null });
-const findUser = async username => (await api('GET', '/users')).find(user => user.username === username);
+const
+	userData = username => ({ username, first_name: 'First', last_name: 'Last', password: 'password', picture_file_name: null }),
+	findUser = async username => (await api('GET', '/users')).find(user => user.username === username);
 
 describe('user', () => {
 	test('is created, edited and deleted', async () => {
@@ -31,10 +32,11 @@ describe('user', () => {
 	test('permissions are listed, added and replaced', async () => {
 		const username = uniqueName('permissions');
 		await api('POST', '/users', userData(username), 204);
-		const { id } = await findUser(username);
-		const hierarchy = await api('GET', '/objects/permission_hierarchy');
-		const permission = name => Number(hierarchy.find(p => p.name === name).id);
-		const granted = async () => (await api('GET', `/users/${id}/permissions`)).map(p => Number(p.permission_id)).sort((a, b) => a - b);
+		const
+			{ id } = await findUser(username),
+			hierarchy = await api('GET', '/objects/permission_hierarchy'),
+			permission = name => Number(hierarchy.find(p => p.name === name).id),
+			granted = async () => (await api('GET', `/users/${id}/permissions`)).map(p => Number(p.permission_id)).sort((a, b) => a - b);
 
 		await api('PUT', `/users/${id}/permissions`, { permissions: [] }, 204);
 		assert.deepEqual(await granted(), []);

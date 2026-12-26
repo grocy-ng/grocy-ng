@@ -6,29 +6,32 @@ import { waitForApp } from './helpers.mjs';
 const BASE_URL = process.env.GROCY_TEST_AUTH_URL;
 
 async function login(username, password) {
-	const response = await fetch(`${BASE_URL}/login`, {
-		method: 'POST',
-		body: new URLSearchParams({ username, password }),
-		redirect: 'manual'
-	});
-	const cookie = response.headers.getSetCookie().find(c => c.startsWith('grocy_session_access_token='));
+	const
+		response = await fetch(`${BASE_URL}/login`, {
+			method: 'POST',
+			body: new URLSearchParams({ username, password }),
+			redirect: 'manual'
+		}),
+		cookie = response.headers.getSetCookie().find(c => c.startsWith('grocy_session_access_token='));
 	assert.ok(cookie, `login of ${username}`);
 	return cookie.split(';')[0];
 }
 
 async function call(headers, method, path, body) {
-	const response = await fetch(`${BASE_URL}/api${path}`, {
-		method,
-		headers: { ...headers, ...body && { 'Content-Type': 'application/json' } },
-		body: body && JSON.stringify(body),
-		redirect: 'manual'
-	});
-	const text = await response.text();
+	const
+		response = await fetch(`${BASE_URL}/api${path}`, {
+			method,
+			headers: { ...headers, ...body && { 'Content-Type': 'application/json' } },
+			body: body && JSON.stringify(body),
+			redirect: 'manual'
+		}),
+		text = await response.text();
 	return { status: response.status, body: text && response.headers.get('content-type')?.includes('json') ? JSON.parse(text) : text };
 }
 
-const BARCODE = 'permission-barcode';
-const isRefused = ({ body }) => Boolean(body?.error_message?.startsWith('Permission missing'));
+const
+	BARCODE = 'permission-barcode',
+	isRefused = ({ body }) => Boolean(body?.error_message?.startsWith('Permission missing'));
 
 describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH_URL is not set' }, () => {
 	let admin, hierarchy;
@@ -52,9 +55,10 @@ describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH
 		admin = { Cookie: await login('admin', 'admin') };
 		hierarchy = await asAdmin('GET', '/objects/permission_hierarchy');
 		// The by-barcode routes check permissions only once the barcode has matched a product
-		const { created_object_id: location } = await asAdmin('POST', '/objects/locations', { name: `location-${Date.now()}` });
-		const { created_object_id: unit } = await asAdmin('POST', '/objects/quantity_units', { name: `unit-${Date.now()}` });
-		const { created_object_id: product } = await asAdmin('POST', '/objects/products', { name: `product-${Date.now()}`, location_id: location, qu_id_stock: unit, qu_id_purchase: unit });
+		const
+			{ created_object_id: location } = await asAdmin('POST', '/objects/locations', { name: `location-${Date.now()}` }),
+			{ created_object_id: unit } = await asAdmin('POST', '/objects/quantity_units', { name: `unit-${Date.now()}` }),
+			{ created_object_id: product } = await asAdmin('POST', '/objects/products', { name: `product-${Date.now()}`, location_id: location, qu_id_stock: unit, qu_id_purchase: unit });
 		await asAdmin('POST', '/objects/product_barcodes', { product_id: product, barcode: BARCODE });
 	});
 
@@ -66,15 +70,17 @@ describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH
 
 	test('an API key authenticates like its user', async () => {
 		await fetch(`${BASE_URL}/manageapikeys/new?description=test`, { headers: admin, redirect: 'manual' });
-		const page = await (await fetch(`${BASE_URL}/manageapikeys`, { headers: admin })).text();
-		const [key] = page.match(/\b[0-9a-f]{48}\b/) ?? [];
+		const
+			page = await (await fetch(`${BASE_URL}/manageapikeys`, { headers: admin })).text(),
+			[key] = page.match(/\b[0-9a-f]{48}\b/) ?? [];
 		assert.ok(key, 'API key on the management page');
 		assert.equal((await call({ 'GROCY-API-KEY': key }, 'GET', '/user')).body[0].username, 'admin');
 	});
 
 	test('the calendar secret opens the calendar feed only', async () => {
-		const { url } = await asAdmin('GET', '/calendar/ical/sharing-link');
-		const secret = new URL(url).searchParams.get('secret');
+		const
+			{ url } = await asAdmin('GET', '/calendar/ical/sharing-link'),
+			secret = new URL(url).searchParams.get('secret');
 		assert.equal((await fetch(`${BASE_URL}/api/calendar/ical?secret=${secret}`)).status, 200);
 		assert.equal((await call({}, 'GET', '/calendar/ical')).status, 401);
 		assert.equal((await call({}, 'GET', '/calendar/ical?secret=wrong')).status, 401);
@@ -128,8 +134,9 @@ describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH
 	];
 
 	test('each action is refused without its permission and allowed with it', async t => {
-		const nobody = await userWith();
-		const holders = {};
+		const
+			nobody = await userWith(),
+			holders = {};
 		for (const [permission, method, path, body] of guarded) {
 			await t.test(`${method} ${path}`, async () => {
 				const refused = await call(nobody.headers, method, path, body);
@@ -145,9 +152,10 @@ describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH
 	});
 
 	test('editing yourself and editing others are separate permissions', async () => {
-		const self = await userWith('USERS_EDIT_SELF');
-		const other = await userWith();
-		const data = username => ({ username, first_name: 'x', last_name: 'x', password: '', picture_file_name: null });
+		const
+			self = await userWith('USERS_EDIT_SELF'),
+			other = await userWith(),
+			data = username => ({ username, first_name: 'x', last_name: 'x', password: '', picture_file_name: null });
 		assert.equal((await call(self.headers, 'PUT', `/users/${self.id}`, data(self.username))).status, 204);
 		assert.equal((await call(self.headers, 'PUT', `/users/${other.id}`, data(other.username))).status, 403);
 		const editor = await userWith('USERS_EDIT');
@@ -170,8 +178,9 @@ describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH
 		['deleting a file', 'DELETE', 'DeleteFile checks no permission']
 	]) {
 		test(`${name} needs a permission`, { todo }, async () => {
-			const nobody = await userWith();
-			const path = `/files/userfiles/${Buffer.from('permission.txt').toString('base64')}`;
+			const
+				nobody = await userWith(),
+				path = `/files/userfiles/${Buffer.from('permission.txt').toString('base64')}`;
 			assert.equal((await call(nobody.headers, method, path)).status, 403);
 		});
 	}

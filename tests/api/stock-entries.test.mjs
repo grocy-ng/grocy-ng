@@ -41,8 +41,9 @@ describe('stock entry', () => {
 	test('edit can be undone', async () => {
 		const id = await createProduct();
 		await add(id, 2);
-		const [entry] = await entries(id);
-		const [{ transaction_id }] = await edit(entry, { amount: 5, location_id: cellarId });
+		const
+			[entry] = await entries(id),
+			[{ transaction_id }] = await edit(entry, { amount: 5, location_id: cellarId });
 		await api('POST', `/stock/transactions/${transaction_id}/undo`);
 		await assertStock(id, 2);
 		await assertLocations(id, { [pantryId]: 2 });
@@ -51,8 +52,9 @@ describe('stock entry', () => {
 
 describe('booking', () => {
 	test('can be read and undone on its own', async () => {
-		const id = await createProduct();
-		const [booking] = await add(id, 2);
+		const
+			id = await createProduct(),
+			[booking] = await add(id, 2);
 		assert.equal((await api('GET', `/stock/bookings/${booking.id}`)).transaction_type, 'purchase');
 		await api('POST', `/stock/bookings/${booking.id}/undo`);
 		await assertStock(id, 0);
@@ -60,16 +62,18 @@ describe('booking', () => {
 	});
 
 	test('cannot be undone twice', async () => {
-		const id = await createProduct();
-		const [booking] = await add(id, 2);
+		const
+			id = await createProduct(),
+			[booking] = await add(id, 2);
 		await api('POST', `/stock/bookings/${booking.id}/undo`);
 		await api('POST', `/stock/bookings/${booking.id}/undo`, undefined, 400);
 		await assertStock(id, 0);
 	});
 
 	test('cannot be undone when a later booking depends on it', { todo: 'UndoBooking ignores later bookings without a correlation id' }, async () => {
-		const id = await createProduct();
-		const [booking] = await add(id, 2);
+		const
+			id = await createProduct(),
+			[booking] = await add(id, 2);
 		await post(id, 'consume', { amount: 1 });
 		await api('POST', `/stock/bookings/${booking.id}/undo`, undefined, 400);
 		await assertStock(id, 1);
@@ -82,9 +86,10 @@ describe('booking', () => {
 	});
 
 	test('transaction lists its bookings', async () => {
-		const id = await createProduct();
-		const [{ transaction_id }] = await add(id, 2);
-		const bookings = await api('GET', `/stock/transactions/${transaction_id}`);
+		const
+			id = await createProduct(),
+			[{ transaction_id }] = await add(id, 2),
+			bookings = await api('GET', `/stock/transactions/${transaction_id}`);
 		assert.deepEqual(bookings.map(b => [Number(b.product_id), Number(b.amount)]), [[id, 2]]);
 	});
 });
@@ -104,14 +109,16 @@ describe('stock reads', () => {
 	});
 
 	test('sort overdue, expired and missing products', async () => {
-		const overdue = await createProduct();
-		const expired = await createProduct({ due_type: 2 });
-		const missing = await createProduct({ min_stock_amount: 2 });
+		const
+			overdue = await createProduct(),
+			expired = await createProduct({ due_type: 2 }),
+			missing = await createProduct({ min_stock_amount: 2 });
 		await add(overdue, 1, { best_before_date: '2000-01-01' });
 		await add(expired, 1, { best_before_date: '2000-01-01' });
 
-		const volatile = await api('GET', '/stock/volatile');
-		const ids = list => list.map(row => Number(row.product_id ?? row.id));
+		const
+			volatile = await api('GET', '/stock/volatile'),
+			ids = list => list.map(row => Number(row.product_id ?? row.id));
 		assert.ok(ids(volatile.overdue_products).includes(overdue));
 		assert.ok(!ids(volatile.overdue_products).includes(expired));
 		assert.ok(ids(volatile.expired_products).includes(expired));
@@ -130,8 +137,9 @@ describe('stock reads', () => {
 
 describe('product merge', () => {
 	test('moves stock, barcodes and shopping list items to the kept product', async () => {
-		const keep = await createProduct();
-		const remove = await createProduct();
+		const
+			keep = await createProduct(),
+			remove = await createProduct();
 		await add(keep, 1);
 		await add(remove, 2);
 		const barcode = `merge-${Date.now()}`;
@@ -147,9 +155,10 @@ describe('product merge', () => {
 	});
 
 	test('converts amounts between quantity units', async () => {
-		const pack = await create('quantity_units');
-		const keep = await createProduct();
-		const remove = await createProduct({ qu_id_stock: pack, qu_id_purchase: pack });
+		const
+			pack = await create('quantity_units'),
+			keep = await createProduct(),
+			remove = await createProduct({ qu_id_stock: pack, qu_id_purchase: pack });
 		await create('quantity_unit_conversions', { name: undefined, from_qu_id: pack, to_qu_id: quantityUnitId, factor: 6 });
 		await add(remove, 2);
 		await api('POST', `/stock/products/${keep}/merge/${remove}`);
@@ -169,9 +178,10 @@ describe('product copy', () => {
 	test('copies the product without its stock', async () => {
 		const id = await createProduct({ min_stock_amount: 2 });
 		await add(id, 2);
-		const { created_object_id } = await api('POST', `/stock/products/${id}/copy`, undefined, 200);
-		const original = await api('GET', `/objects/products/${id}`);
-		const copy = await api('GET', `/objects/products/${created_object_id}`);
+		const
+			{ created_object_id } = await api('POST', `/stock/products/${id}/copy`, undefined, 200),
+			original = await api('GET', `/objects/products/${id}`),
+			copy = await api('GET', `/objects/products/${created_object_id}`);
 		assert.equal(copy.name, `Copy of ${original.name}`);
 		assert.equal(Number(copy.min_stock_amount), 2);
 		await assertStock(Number(created_object_id), 0);
@@ -184,15 +194,17 @@ describe('product copy', () => {
 
 describe('external barcode lookup', () => {
 	test('returns the product without saving it', async () => {
-		const before = (await api('GET', '/objects/products')).length;
-		const found = await api('GET', `/stock/barcodes/external-lookup/lookup-${Date.now()}`);
+		const
+			before = (await api('GET', '/objects/products')).length,
+			found = await api('GET', `/stock/barcodes/external-lookup/lookup-${Date.now()}`);
 		assert.match(found.name, /^LookedUpProduct_/);
 		assert.equal((await api('GET', '/objects/products')).length, before);
 	});
 
 	test('saves the product and its barcode when asked', async () => {
-		const barcode = `lookup-add-${Date.now()}`;
-		const found = await api('GET', `/stock/barcodes/external-lookup/${barcode}?add=true`);
+		const
+			barcode = `lookup-add-${Date.now()}`,
+			found = await api('GET', `/stock/barcodes/external-lookup/${barcode}?add=true`);
 		assert.equal((await api('GET', `/stock/products/by-barcode/${barcode}`)).product.id, Number(found.id));
 	});
 
@@ -206,8 +218,9 @@ describe('label data', () => {
 	test('for a product and a stock entry', async () => {
 		const id = await createProduct();
 		await add(id, 1);
-		const [entry] = await entries(id);
-		const { name } = await api('GET', `/objects/products/${id}`);
+		const
+			[entry] = await entries(id),
+			{ name } = await api('GET', `/objects/products/${id}`);
 
 		const product = await api('GET', `/stock/products/${id}/printlabel`);
 		assert.equal(product.product, name);

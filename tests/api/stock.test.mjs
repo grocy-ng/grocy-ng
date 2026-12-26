@@ -177,8 +177,9 @@ describe('inventory', () => {
 
 describe('by barcode', () => {
 	test('adds, opens, transfers, consumes and inventories the matching product', async () => {
-		const id = await createProduct();
-		const barcode = `barcode-${Date.now()}`;
+		const
+			id = await createProduct(),
+			barcode = `barcode-${Date.now()}`;
 		await api('POST', '/objects/product_barcodes', { product_id: id, barcode }, 200);
 		const byBarcode = (action, body) => api('POST', `/stock/products/by-barcode/${barcode}/${action}`, body, 200);
 

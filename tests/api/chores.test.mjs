@@ -13,9 +13,10 @@ before(async () => {
 	otherUserId = Number((await api('GET', '/users')).find(u => u.username === username).id);
 });
 
-const createChore = data => create('chores', { period_type: 'daily', period_days: 1, period_interval: 1, start_date: '2030-01-01 08:00:00', ...data });
-const execute = (chore, body = {}, status = 200) => api('POST', `/chores/${chore}/execute`, body, status);
-const details = chore => api('GET', `/chores/${chore}`);
+const
+	createChore = data => create('chores', { period_type: 'daily', period_days: 1, period_interval: 1, start_date: '2030-01-01 08:00:00', ...data }),
+	execute = (chore, body = {}, status = 200) => api('POST', `/chores/${chore}/execute`, body, status),
+	details = chore => api('GET', `/chores/${chore}`);
 
 describe('next execution date', () => {
 	for (const [name, data, expected] of [
@@ -41,8 +42,9 @@ describe('next execution date', () => {
 
 describe('execution', () => {
 	test('is recorded and can be undone', async () => {
-		const chore = await createChore();
-		const log = await execute(chore, { tracked_time: '2030-03-01 10:00:00' });
+		const
+			chore = await createChore(),
+			log = await execute(chore, { tracked_time: '2030-03-01 10:00:00' });
 		assert.equal((await details(chore)).tracked_count, 1);
 		assert.equal((await details(chore)).last_tracked, '2030-03-01 10:00:00');
 
@@ -52,21 +54,24 @@ describe('execution', () => {
 	});
 
 	test('can be skipped without counting it as done', async () => {
-		const chore = await createChore();
-		const log = await execute(chore, { skipped: true });
+		const
+			chore = await createChore(),
+			log = await execute(chore, { skipped: true });
 		assert.equal(Number(log.skipped), 1);
 		assert.equal((await details(chore)).tracked_count, 0);
 	});
 
 	test('of a date-only chore drops the time', async () => {
-		const chore = await createChore({ track_date_only: 1 });
-		const log = await execute(chore, { tracked_time: '2030-03-01 10:00:00' });
+		const
+			chore = await createChore({ track_date_only: 1 }),
+			log = await execute(chore, { tracked_time: '2030-03-01 10:00:00' });
 		assert.equal(log.tracked_time, '2030-03-01 00:00:00');
 	});
 
 	test('consumes the configured product and fails without enough stock', async () => {
-		const product = await createProduct();
-		const chore = await createChore({ consume_product_on_execution: 1, product_id: product, product_amount: 2 });
+		const
+			product = await createProduct(),
+			chore = await createChore({ consume_product_on_execution: 1, product_id: product, product_amount: 2 });
 		await add(product, 3);
 		await execute(chore);
 		await assertStock(product, 1);
@@ -82,8 +87,9 @@ describe('execution', () => {
 });
 
 describe('assignment', () => {
-	const assignedTo = async chore => Number((await details(chore)).next_execution_assigned_user?.id ?? 0);
-	const assigned = type => createChore({ assignment_type: type, assignment_config: `${currentUserId},${otherUserId}` });
+	const
+		assignedTo = async chore => Number((await details(chore)).next_execution_assigned_user?.id ?? 0),
+		assigned = type => createChore({ assignment_type: type, assignment_config: `${currentUserId},${otherUserId}` });
 
 	test('alternates in alphabetical order', async () => {
 		const chore = await assigned('in-alphabetical-order');
@@ -116,8 +122,9 @@ describe('assignment', () => {
 
 describe('merge', () => {
 	test('moves the history to the kept chore', async () => {
-		const keep = await createChore();
-		const remove = await createChore();
+		const
+			keep = await createChore(),
+			remove = await createChore();
 		await execute(keep);
 		await execute(remove);
 		await api('POST', `/chores/${keep}/merge/${remove}`);
@@ -135,8 +142,9 @@ describe('merge', () => {
 });
 
 test('current chores and label data', async () => {
-	const chore = await createChore();
-	const current = await api('GET', '/chores');
+	const
+		chore = await createChore(),
+		current = await api('GET', '/chores');
 	assert.ok(current.some(row => Number(row.chore_id) === chore));
 	assert.equal((await api('GET', `/chores/${chore}/printlabel`)).grocycode, `grcy:c:${chore}`);
 });

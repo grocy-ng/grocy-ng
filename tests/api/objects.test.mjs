@@ -7,8 +7,9 @@ before(() => waitForApp());
 
 describe('generic entity', () => {
 	test('is created, read, filtered, edited and deleted', async () => {
-		const name = uniqueName('location');
-		const id = await create('locations', { name });
+		const
+			name = uniqueName('location'),
+			id = await create('locations', { name });
 		assert.equal((await api('GET', `/objects/locations/${id}`)).name, name);
 
 		await api('PUT', `/objects/locations/${id}`, { description: 'edited' }, 204);
@@ -65,8 +66,9 @@ describe('userfields', () => {
 	});
 
 	test('work on user entities', async () => {
-		const entity = `entity${Date.now()}`;
-		const userentity = await create('userentities', { name: entity, caption: 'Entity' });
+		const
+			entity = `entity${Date.now()}`,
+			userentity = await create('userentities', { name: entity, caption: 'Entity' });
 		await create('userfields', { entity: `userentity-${entity}`, name: 'title', caption: 'Title', type: 'text-single-line' });
 		const object = await create('userobjects', { name: undefined, userentity_id: userentity });
 		await api('PUT', `/userfields/userentity-${entity}/${object}`, { title: 'hello' }, 204);

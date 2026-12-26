@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 export const BASE_URL = process.env.GROCY_TEST_URL ?? 'http://127.0.0.1:8080';
 
 export async function api(method, path, body, status = body === undefined && method !== 'GET' ? 204 : 200) {
-	const response = await fetch(`${BASE_URL}/api${path}`, {
-		method,
-		headers: body && { 'Content-Type': 'application/json' },
-		body: body && JSON.stringify(body)
-	});
-	const text = await response.text();
+	const
+		response = await fetch(`${BASE_URL}/api${path}`, {
+			method,
+			headers: body && { 'Content-Type': 'application/json' },
+			body: body && JSON.stringify(body)
+		}),
+		text = await response.text();
 	assert.equal(response.status, status, `${method} ${path}: ${text}`);
 	return text ? JSON.parse(text) : null;
 }
