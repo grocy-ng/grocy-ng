@@ -1,0 +1,32 @@
+name: Test
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  api:
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: docker build -t grocy-ng:test .
+      - run: >
+          docker run -d --name grocy -p 127.0.0.1:8080:80
+          -e GROCY_DISABLE_AUTH=true
+          -e GROCY_STOCK_BARCODE_LOOKUP_PLUGIN=DemoBarcodeLookupPlugin
+          -e GROCY_LABEL_PRINTER_RUN_SERVER=false
+          grocy-ng:test
+      - run: docker run -d --name grocy-auth -p 127.0.0.1:8081:80 grocy-ng:test
+      - run: node --test --test-concurrency=1 tests/api/*.test.mjs
+        env:
+          GROCY_TEST_AUTH_URL: http://127.0.0.1:8081
+      - if: failure()
+        run: docker logs grocy; docker logs grocy-auth
