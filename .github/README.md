@@ -48,8 +48,6 @@ docker compose pull
 docker compose up -d
 ```
 
-To build the image yourself instead, run `docker compose up -d --build`.
-
 ### Caddy
 
 You need [Caddy](https://caddyserver.com/docs/install). The commands below are for Debian and its derivatives, where PHP-FPM runs as `www-data`.
@@ -105,4 +103,56 @@ To update, run:
 
 ```sh
 git pull
+```
+
+## Build from source
+
+You need the [prerequisites](#prerequisites) above.
+
+### Docker
+
+You need Docker with Compose. [compose.dev.yml](../compose.dev.yml) builds the image from your checkout:
+
+```sh
+git clone https://github.com/grocy-ng/grocy-ng.git
+cd grocy-ng
+cp .env.example .env
+docker compose -f compose.dev.yml up -d --build
+```
+
+It uses the same port, login, `.env` and `config` folder as the [Docker setup](#docker). After you change the code or run `git pull`, rebuild with the last command.
+
+### Without Docker
+
+Follow the [Caddy setup](#caddy), with two changes.
+
+First, also install Composer, Yarn 1 and the extensions Composer needs:
+
+```sh
+sudo apt install composer npm unzip php8.5-curl php8.5-xml
+sudo npm install -g yarn
+```
+
+Second, in place of the commands under "Then install Grocy", run:
+
+```sh
+sudo mkdir -p /var/www/grocy-ng
+sudo chown "$USER" /var/www/grocy-ng
+git clone https://github.com/grocy-ng/grocy-ng.git /var/www/grocy-ng
+cd /var/www/grocy-ng
+composer install --no-dev
+yarn install --ignore-engines
+cp config-dist.php data/config.php
+sudo chgrp -R www-data data
+sudo chmod -R g+w data
+```
+
+`--ignore-engines` is there because one JavaScript library asks for a newer Node.js than Debian and Ubuntu have. Its files run in the browser, not in Node.js.
+
+To update, run:
+
+```sh
+git pull
+composer install --no-dev
+yarn install --ignore-engines
 ```

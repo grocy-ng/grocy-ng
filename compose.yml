@@ -1,6 +1,5 @@
 services:
   grocy:
-    build: .
     image: ghcr.io/grocy-ng/grocy-ng:latest
     ports:
       - ${PORT:-8080}:80

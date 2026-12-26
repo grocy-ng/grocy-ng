@@ -1,0 +1,7 @@
+services:
+  grocy:
+    extends:
+      file: compose.yml
+      service: grocy
+    build: .
+    image: grocy-ng:dev
