@@ -1,61 +1,11 @@
 // Run against a fresh, disposable instance started with GROCY_DISABLE_AUTH=true
 import assert from 'node:assert/strict';
 import { before, describe, test } from 'node:test';
+import { add, api, assertLocations, assertStock, cellarId, createProduct, createStockFixtures, pantryId, post } from './helpers.mjs';
 
-const BASE_URL = process.env.GROCY_TEST_URL ?? 'http://127.0.0.1:8080';
+before(createStockFixtures);
 
-async function api(method, path, body, status = body === undefined && method !== 'GET' ? 204 : 200) {
-	const response = await fetch(`${BASE_URL}/api${path}`, {
-		method,
-		headers: body && { 'Content-Type': 'application/json' },
-		body: body && JSON.stringify(body)
-	});
-	const text = await response.text();
-	assert.equal(response.status, status, `${method} ${path}: ${text}`);
-	return text ? JSON.parse(text) : null;
-}
-
-let sequence = 0;
-let quantityUnitId, pantryId, cellarId;
-
-async function create(entity, data) {
-	const name = `test-${entity}-${Date.now()}-${++sequence}`;
-	const { created_object_id } = await api('POST', `/objects/${entity}`, { name, ...data }, 200);
-	return Number(created_object_id);
-}
-
-function createProduct() {
-	return create('products', { location_id: pantryId, qu_id_stock: quantityUnitId, qu_id_purchase: quantityUnitId });
-}
-
-const post = (productId, action, body, status = 200) => api('POST', `/stock/products/${productId}/${action}`, body, status);
-const add = (productId, amount, extra) => post(productId, 'add', { amount, location_id: pantryId, ...extra });
 const undo = ([{ transaction_id }]) => api('POST', `/stock/transactions/${transaction_id}/undo`);
-
-async function assertStock(productId, amount, opened = 0) {
-	const details = await api('GET', `/stock/products/${productId}`);
-	assert.equal(Number(details.stock_amount), amount, 'stock amount');
-	assert.equal(Number(details.stock_amount_opened), opened, 'opened amount');
-}
-
-async function assertLocations(productId, expected) {
-	const entries = await api('GET', `/stock/products/${productId}/entries`);
-	const actual = {};
-	for (const entry of entries) actual[entry.location_id] = (actual[entry.location_id] ?? 0) + Number(entry.amount);
-	assert.deepEqual(actual, expected);
-}
-
-before(async () => {
-	// The first requests run the database migrations
-	for (let attempt = 0; attempt < 60; attempt++) {
-		const response = await fetch(`${BASE_URL}/api/system/info`).catch(() => null);
-		if (response?.ok && response.headers.get('content-type')?.includes('json')) break;
-		await new Promise(resolve => setTimeout(resolve, 1000));
-	}
-	quantityUnitId = await create('quantity_units');
-	pantryId = await create('locations');
-	cellarId = await create('locations');
-});
 
 describe('add', () => {
 	test('accumulates stock', async () => {
