@@ -1,7 +1,7 @@
 services:
   grocy:
     build: .
-    image: grocy-ng
+    image: ghcr.io/grocy-ng/grocy-ng:latest
     ports:
       - ${PORT:-8080}:80
     env_file:

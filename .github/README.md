@@ -14,19 +14,24 @@ The upstream project README stays in [README.md](../README.md) at the repository
 
 ## What this fork changes
 
-- **Built-in Docker support.** The repository has its own [Dockerfile](../Dockerfile) and [Compose file](../compose.yml), which build the image from the source you cloned.
+- **Built-in Docker support.** The repository has its own [Dockerfile](../Dockerfile) and [Compose file](../compose.yml), and a prebuilt image for `amd64` and `arm64` is on the GitHub container registry.
+- **Easier non-Docker updates with `git pull`.** The [`prebuilt` branch](https://github.com/grocy-ng/grocy-ng/tree/prebuilt) has the PHP and JavaScript dependencies already installed.
 
 ## Setup
 
+### Prerequisites
+
+You need [Git](https://git-scm.com/downloads).
+
 ### Docker
 
-You need Git and Docker with Compose.
+You need Docker with Compose.
 
 ```sh
 git clone https://github.com/grocy-ng/grocy-ng.git
 cd grocy-ng
 cp .env.example .env
-docker compose up -d --build
+docker compose up -d
 ```
 
 Open `http://localhost:8080` and log in with the user `admin` and the password `admin`, then change the password.
@@ -39,5 +44,65 @@ To update, run:
 
 ```sh
 git pull
-docker compose up -d --build
+docker compose pull
+docker compose up -d
+```
+
+To build the image yourself instead, run `docker compose up -d --build`.
+
+### Caddy
+
+You need [Caddy](https://caddyserver.com/docs/install). The commands below are for Debian and its derivatives, where PHP-FPM runs as `www-data`.
+
+Ubuntu 26.04 has PHP 8.5. On Debian 13, Ubuntu 24.04 or another system without it, first add [Ondřej Surý's repository](https://deb.sury.org/):
+
+```sh
+sudo apt install curl ca-certificates
+curl -sSL https://packages.sury.org/php/README.txt | sudo bash
+```
+
+Install PHP and its extensions:
+
+```sh
+sudo apt install php8.5-fpm php8.5-sqlite3 php8.5-gd php8.5-intl php8.5-mbstring
+```
+
+Then install Grocy:
+
+```sh
+sudo mkdir -p /var/www/grocy-ng
+sudo chown "$USER" /var/www/grocy-ng
+git clone --branch prebuilt --single-branch https://github.com/grocy-ng/grocy-ng.git /var/www/grocy-ng
+cd /var/www/grocy-ng
+cp config-dist.php data/config.php
+sudo chgrp -R www-data data
+sudo chmod -R g+w data
+```
+
+Add this site to your Caddyfile, with your own domain:
+
+```caddyfile
+grocy.example.com {
+    root * /var/www/grocy-ng/public
+    encode gzip
+    php_fastcgi unix//run/php/php-fpm.sock
+    file_server
+}
+```
+
+Caddy needs access to the PHP-FPM socket. Add its user to the `www-data` group, then restart it:
+
+```sh
+sudo usermod -aG www-data caddy
+sudo systemctl restart caddy
+```
+
+Open your domain and log in with the user `admin` and the password `admin`, then change the password.
+
+Your data is in the `data` folder. Back it up before an update.
+
+To update, run:
+
+```sh
+git pull
 ```
