@@ -235,7 +235,10 @@ describe('by barcode', () => {
 		await byBarcode('add', { amount: 5, location_id: pantryId });
 		await byBarcode('open', { amount: 1 });
 		await byBarcode('transfer', { amount: 2, location_id_from: pantryId, location_id_to: cellarId });
+		await assertStock(id, 5, 1);
+		await assertLocations(id, { [pantryId]: 3, [cellarId]: 2 });
 		await byBarcode('consume', { amount: 3 });
+		await assertStock(id, 2);
 		await byBarcode('inventory', { new_amount: 4, location_id: pantryId });
 
 		const details = await api('GET', `/stock/products/by-barcode/${barcode}`);
