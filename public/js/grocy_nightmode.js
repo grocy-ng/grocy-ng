@@ -104,16 +104,6 @@ function CheckNightMode()
 
 	if (BoolVal(Grocy.UserSettings.night_mode_enabled_internal))
 	{
-		if (!$("#night-mode-stylesheet").length)
-		{
-			$("<link>")
-				.appendTo("head")
-				.attr({
-					rel: "stylesheet",
-					href: U("/css/grocy_night_mode.css")
-				});
-		}
-
 		$("body").addClass("night-mode");
 	}
 	else
