@@ -15,7 +15,7 @@ class RecipesApiController extends BaseApiController
 	{
 		User::CheckPermission($request, User::PERMISSION_SHOPPINGLIST_ITEMS_ADD);
 
-		$requestBody = $this->GetParsedAndFilteredRequestBody($request);
+		$requestBody = $this->GetParsedAndFilteredRequestBody($request, true);
 		$excludedProductIds = null;
 
 		if ($requestBody !== null && array_key_exists('excludedProductIds', $requestBody))

@@ -50,6 +50,11 @@ class GenericEntityApiController extends BaseApiController
 					throw new \Exception('Request body could not be parsed (probably invalid JSON format or missing/wrong Content-Type header)');
 				}
 
+				if (count($requestBody) === 0)
+				{
+					throw new \DomainException('Request body is empty');
+				}
+
 				$newRow = $this->DB->{$args['entity']}()->createRow($requestBody);
 				$newRow->save();
 				$newObjectId = $this->DB->lastInsertId();
