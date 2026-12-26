@@ -13,6 +13,8 @@ class ChoresApiController extends BaseApiController
 {
 	public function CalculateNextExecutionAssignments(Request $request, Response $response, array $args)
 	{
+		User::CheckPermission($request, User::PERMISSION_MASTER_DATA_EDIT);
+
 		try
 		{
 			$requestBody = $this->GetParsedAndFilteredRequestBody($request);

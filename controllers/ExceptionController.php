@@ -45,9 +45,30 @@ class ExceptionController extends BaseApiController
 			{
 				$status = $exception->getCode();
 			}
+			elseif ($exception instanceof \DomainException)
+			{
+				$status = 400;
+			}
+
+			$message = $exception->getMessage();
+			if ($exception instanceof \TypeError)
+			{
+				// Request values of the wrong type end up as arguments of typed service methods
+				$status = 400;
+				$message = 'Invalid or missing request data';
+			}
+			elseif ($exception instanceof \PDOException)
+			{
+				if ($exception->getCode() == 23000 || str_contains($message, 'no such column'))
+				{
+					$status = 400;
+				}
+
+				$message = $this->HideDatabaseError($message);
+			}
 
 			$data = [
-				'error_message' => $exception->getMessage()
+				'error_message' => $message
 			];
 
 			if ($displayErrorDetails)

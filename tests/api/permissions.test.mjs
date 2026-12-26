@@ -31,6 +31,7 @@ async function call(headers, method, path, body) {
 
 const
     BARCODE = 'permission-barcode',
+    fileName = extension => Buffer.from(`permission.${extension}`).toString('base64'),
     isRefused = ({ body }) => Boolean(body?.error_message?.startsWith('Permission missing'));
 
 describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH_URL is not set' }, () => {
@@ -130,7 +131,20 @@ describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH
         ['USERS_EDIT', 'DELETE', '/users/999999'],
         ['ADMIN', 'GET', '/users/1/permissions'],
         ['ADMIN', 'PUT', '/users/1/permissions', { permissions: [1] }],
-        ['ADMIN', 'POST', '/users/1/permissions', { permission_id: 1 }]
+        ['ADMIN', 'POST', '/users/1/permissions', { permission_id: 1 }],
+        ['RECIPES', 'POST', '/recipes/999999/copy'],
+        ['MASTER_DATA_EDIT', 'POST', '/chores/executions/calculate-next-assignments', {}],
+        ['CALENDAR', 'GET', '/calendar/ical/sharing-link'],
+        ['EQUIPMENT', 'PUT', `/files/equipmentmanuals/${fileName('pdf')}`],
+        ['EQUIPMENT', 'DELETE', `/files/equipmentmanuals/${fileName('pdf')}`],
+        ['RECIPES', 'PUT', `/files/recipepictures/${fileName('png')}`],
+        ['RECIPES', 'DELETE', `/files/recipepictures/${fileName('png')}`],
+        ['MASTER_DATA_EDIT', 'PUT', `/files/productpictures/${fileName('png')}`],
+        ['MASTER_DATA_EDIT', 'DELETE', `/files/productpictures/${fileName('png')}`],
+        ['MASTER_DATA_EDIT', 'PUT', `/files/userfiles/${fileName('txt')}`],
+        ['MASTER_DATA_EDIT', 'DELETE', `/files/userfiles/${fileName('txt')}`],
+        ['USERS_EDIT_SELF', 'PUT', `/files/userpictures/${fileName('png')}`],
+        ['USERS_EDIT_SELF', 'DELETE', `/files/userpictures/${fileName('png')}`]
     ];
 
     test('each action is refused without its permission and allowed with it', async t => {
@@ -162,26 +176,35 @@ describe('authentication and permissions', { skip: !BASE_URL && 'GROCY_TEST_AUTH
         assert.equal((await call(editor.headers, 'PUT', `/users/${other.id}`, data(other.username))).status, 204);
     });
 
-    // Upstream has no permission check on these, so a user without any permission gets through
-    for (const [name, path, todo] of [
-        ['copying a recipe', '/recipes/999999/copy', 'CopyRecipe does not check the RECIPES permission'],
-        ['calculating chore assignments', '/chores/executions/calculate-next-assignments', 'CalculateNextExecutionAssignments checks no permission']
-    ]) {
-        test(`${name} needs a permission`, { todo }, async () => {
-            const nobody = await userWith();
-            assert.equal((await call(nobody.headers, 'POST', path, {})).status, 403);
-        });
-    }
+    test('API keys can only be deleted by their owner or an admin', async () => {
+        const
+            owner = await userWith(),
+            other = await userWith(),
+            admins = await userWith('ADMIN'),
+            createKey = async () => {
+                await fetch(`${BASE_URL}/manageapikeys/new`, { headers: owner.headers, redirect: 'manual' });
+                const
+                    page = await (await fetch(`${BASE_URL}/manageapikeys`, { headers: owner.headers })).text(),
+                    ids = [...page.matchAll(/data-apikey-id="(\d+)"/g)].map(match => Number(match[1]));
+                assert.ok(ids.length, 'API key on the management page');
+                return Math.max(...ids);
+            },
+            id = await createKey();
+        assert.equal((await call(other.headers, 'DELETE', `/objects/api_keys/${id}`)).status, 400);
+        assert.equal((await call(owner.headers, 'DELETE', `/objects/api_keys/${id}`)).status, 204);
+        assert.equal((await call(admins.headers, 'DELETE', `/objects/api_keys/${await createKey()}`)).status, 204);
+    });
 
-    for (const [name, method, todo] of [
-        ['uploading a file', 'PUT', 'UploadFile checks no permission'],
-        ['deleting a file', 'DELETE', 'DeleteFile checks no permission']
-    ]) {
-        test(`${name} needs a permission`, { todo }, async () => {
-            const
-                nobody = await userWith(),
-                path = `/files/userfiles/${Buffer.from('permission.txt').toString('base64')}`;
-            assert.equal((await call(nobody.headers, method, path)).status, 403);
-        });
-    }
+    test('a user picture of someone else needs USERS_EDIT to be deleted', async () => {
+        const
+            self = await userWith('USERS_EDIT_SELF'),
+            other = await userWith(),
+            editor = await userWith('USERS_EDIT'),
+            name = `picture-${Date.now()}.png`,
+            path = `/files/userpictures/${Buffer.from(name).toString('base64')}`;
+        await asAdmin('PUT', `/users/${other.id}`, { username: other.username, first_name: '', last_name: '', password: '', picture_file_name: name });
+        assert.equal((await call(self.headers, 'DELETE', path)).status, 403);
+        assert.equal((await call(editor.headers, 'DELETE', path)).status, 204);
+    });
+
 });

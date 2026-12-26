@@ -33,6 +33,11 @@ class UsersService extends BaseService
 
 	public function DeleteUser($userId)
 	{
+		if (!$this->UserExists($userId))
+		{
+			throw new \Exception('User does not exist');
+		}
+
 		$row = $this->DB->users($userId);
 		$row->delete();
 	}

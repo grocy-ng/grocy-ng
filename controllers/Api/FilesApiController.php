@@ -2,6 +2,7 @@
 
 namespace Grocy\Controllers\Api;
 
+use Grocy\Controllers\Users\User;
 use Grocy\Services\FilesService;
 use Psr\Http\Message\ResponseInterface as Response;
 use Psr\Http\Message\ServerRequestInterface as Request;
@@ -10,8 +11,20 @@ use Slim\Psr7\Stream;
 
 class FilesApiController extends BaseApiController
 {
+	const PICTURE_EXTENSIONS = ['avif', 'bmp', 'gif', 'heic', 'heif', 'ico', 'jfif', 'jpeg', 'jpg', 'png', 'svg', 'tif', 'tiff', 'webp'];
+
+	// Groups not listed here accept any file
+	const ALLOWED_EXTENSIONS = [
+		'equipmentmanuals' => ['pdf'],
+		'productpictures' => self::PICTURE_EXTENSIONS,
+		'recipepictures' => self::PICTURE_EXTENSIONS,
+		'userpictures' => self::PICTURE_EXTENSIONS
+	];
+
 	public function DeleteFile(Request $request, Response $response, array $args)
 	{
+		$this->CheckWritePermission($request, $args['group'], base64_decode($args['fileName']));
+
 		try
 		{
 			if (!in_array($args['group'], $this->GetOpenApispec()->components->schemas->FileGroups->enum))
@@ -64,8 +77,17 @@ class FilesApiController extends BaseApiController
 			if (file_exists($filePath))
 			{
 				$response = $response->withHeader('Cache-Control', 'max-age=2592000');
-				$response = $response->withHeader('Content-Type', mime_content_type($filePath));
-				$response = $response->withHeader('Content-Disposition', 'inline; filename="' . $fileNameOutput . '"');
+				$contentType = mime_content_type($filePath);
+				$isPdf = $contentType == 'application/pdf';
+				$disposition = $isPdf || str_starts_with($contentType, 'image/') ? 'inline' : 'attachment';
+				$response = $response->withHeader('Content-Type', $contentType);
+				$response = $response->withHeader('Content-Disposition', $disposition . '; filename="' . $fileNameOutput . '"');
+				$response = $response->withHeader('X-Content-Type-Options', 'nosniff');
+				// The sandbox would break the embedded PDF viewer
+				if (!$isPdf)
+				{
+					$response = $response->withHeader('Content-Security-Policy', 'sandbox');
+				}
 				return $response->withBody(new Stream(fopen($filePath, 'rb')));
 			}
 			else
@@ -81,6 +103,8 @@ class FilesApiController extends BaseApiController
 
 	public function UploadFile(Request $request, Response $response, array $args)
 	{
+		$this->CheckWritePermission($request, $args['group']);
+
 		try
 		{
 			if (!in_array($args['group'], $this->GetOpenApispec()->components->schemas->FileGroups->enum))
@@ -89,6 +113,12 @@ class FilesApiController extends BaseApiController
 			}
 
 			$fileName = $this->CheckFileName($args['fileName']);
+
+			$allowedExtensions = self::ALLOWED_EXTENSIONS[$args['group']] ?? null;
+			if ($allowedExtensions !== null && !in_array(strtolower(pathinfo($fileName, PATHINFO_EXTENSION)), $allowedExtensions))
+			{
+				throw new \Exception('Invalid file type for this file group');
+			}
 
 			$fileHandle = fopen(FilesService::GetInstance()->GetFilePath($args['group'], $fileName), 'xb');
 			if ($fileHandle === false)
@@ -116,6 +146,37 @@ class FilesApiController extends BaseApiController
 		catch (\Exception $ex)
 		{
 			return $this->GenericErrorResponse($response, $ex->getMessage());
+		}
+	}
+
+	// $deletedFileName is null for uploads
+	protected function CheckWritePermission(Request $request, string $group, ?string $deletedFileName = null): void
+	{
+		switch ($group)
+		{
+			case 'equipmentmanuals':
+				User::CheckPermission($request, User::PERMISSION_EQUIPMENT);
+				break;
+			case 'recipepictures':
+				User::CheckPermission($request, User::PERMISSION_RECIPES);
+				break;
+			case 'productpictures':
+			case 'userfiles':
+				User::CheckPermission($request, User::PERMISSION_MASTER_DATA_EDIT);
+				break;
+			case 'userpictures':
+				if (User::HasPermissions(User::PERMISSION_USERS_EDIT) || ($deletedFileName === null && User::HasPermissions(User::PERMISSION_USERS_CREATE)))
+				{
+					break;
+				}
+
+				User::CheckPermission($request, User::PERMISSION_USERS_EDIT_SELF);
+
+				if ($deletedFileName !== null && $this->DB->users()->where('picture_file_name = ? AND id != ?', $deletedFileName, GROCY_USER_ID)->fetch() !== null)
+				{
+					User::CheckPermission($request, User::PERMISSION_USERS_EDIT);
+				}
+				break;
 		}
 	}
 
