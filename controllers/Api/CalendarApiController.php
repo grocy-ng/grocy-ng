@@ -10,6 +10,7 @@ use Eluceo\iCal\Domain\ValueObject\DateTime;
 use Eluceo\iCal\Domain\ValueObject\SingleDay;
 use Eluceo\iCal\Domain\ValueObject\TimeSpan;
 use Eluceo\iCal\Presentation\Factory\CalendarFactory;
+use Grocy\Controllers\Users\User;
 use Grocy\Services\ApiKeyService;
 use Grocy\Services\CalendarService;
 use Psr\Http\Message\ResponseInterface as Response;
@@ -93,6 +94,8 @@ class CalendarApiController extends BaseApiController
 
 	public function IcalSharingLink(Request $request, Response $response, array $args)
 	{
+		User::CheckPermission($request, User::PERMISSION_CALENDAR);
+
 		try
 		{
 			return $this->ApiResponse($response, [

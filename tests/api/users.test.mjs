@@ -45,7 +45,7 @@ describe('user', () => {
         assert.deepEqual(await granted(), [permission('STOCK'), permission('CHORES')].sort((a, b) => a - b));
     });
 
-    test('deleting an unknown user is rejected', { todo: 'DeleteUser calls delete() on a missing row, which answers 500' }, async () => {
+    test('deleting an unknown user is rejected', async () => {
         await api('DELETE', '/users/999999', undefined, 400);
     });
 

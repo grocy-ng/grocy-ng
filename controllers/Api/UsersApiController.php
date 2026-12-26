@@ -16,6 +16,8 @@ class UsersApiController extends BaseApiController
 			User::CheckPermission($request, User::PERMISSION_ADMIN);
 			$requestBody = $this->GetParsedAndFilteredRequestBody($request);
 
+			$this->RequireFields($requestBody, ['permission_id']);
+
 			$this->DB->user_permissions()->createRow([
 				'user_id' => $args['userId'],
 				'permission_id' => $requestBody['permission_id']
@@ -49,6 +51,7 @@ class UsersApiController extends BaseApiController
 				$requestBody['password'] = base64_decode($requestBody['password_base64']);
 			}
 			unset($requestBody['password_base64']);
+			$this->RequireFields($requestBody, ['username', 'password']);
 
 			UsersService::GetInstance()->CreateUser($requestBody['username'], $requestBody['first_name'], $requestBody['last_name'], $requestBody['password'], $requestBody['picture_file_name']);
 			return $this->EmptyApiResponse($response);
@@ -93,6 +96,7 @@ class UsersApiController extends BaseApiController
 				$requestBody['password'] = base64_decode($requestBody['password_base64']);
 			}
 			unset($requestBody['password_base64']);
+			$this->RequireFields($requestBody, ['username', 'first_name', 'last_name']);
 
 			UsersService::GetInstance()->EditUser($args['userId'], $requestBody['username'], $requestBody['first_name'], $requestBody['last_name'], $requestBody['password'], $requestBody['picture_file_name']);
 			return $this->EmptyApiResponse($response);
@@ -181,6 +185,10 @@ class UsersApiController extends BaseApiController
 			User::CheckPermission($request, User::PERMISSION_ADMIN);
 
 			$requestBody = $request->getParsedBody();
+			if (!is_array($requestBody['permissions'] ?? null))
+			{
+				throw new \DomainException('Missing required field: permissions');
+			}
 			$db = $this->DB;
 			$db->user_permissions()
 				->where('user_id', $args['userId'])
@@ -224,6 +232,11 @@ class UsersApiController extends BaseApiController
 		try
 		{
 			$requestBody = $this->GetParsedAndFilteredRequestBody($request);
+
+			if (!array_key_exists('value', $requestBody))
+			{
+				throw new \DomainException('Missing required field: value');
+			}
 
 			$value = UsersService::GetInstance()->SetUserSetting(GROCY_USER_ID, $args['settingKey'], $requestBody['value']);
 			return $this->EmptyApiResponse($response);

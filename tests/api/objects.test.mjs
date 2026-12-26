@@ -33,11 +33,16 @@ describe('generic entity', () => {
         await api('DELETE', '/objects/locations/999999', undefined, 400);
     });
 
-    test('rejects a malformed filter', { todo: 'FilterData answers 500 for an unparsable query' }, async () => {
+    test('rejects a sort column that is not a field name', async () => {
+        await api('GET', '/objects/locations?order=name%60:asc', undefined, 400);
+        await api('GET', '/objects/locations?order=name:sideways', undefined, 400);
+    });
+
+    test('rejects a malformed filter', async () => {
         await api('GET', '/objects/locations?query%5B%5D=nonsense', undefined, 400);
     });
 
-    test('rejects an empty body', { todo: 'AddObject answers 200 with created_object_id 0 and saves nothing' }, async () => {
+    test('rejects an empty body', async () => {
         await api('POST', '/objects/locations', {}, 400);
     });
 

@@ -36,8 +36,34 @@ class BaseApiController extends BaseController
 		$response = $response->withStatus($status);
 
 		return $this->ApiResponse($response, [
-			'error_message' => $errorMessage
+			'error_message' => $this->HideDatabaseError($errorMessage)
 		]);
+	}
+
+	protected function HideDatabaseError(string $errorMessage): string
+	{
+		if (!str_starts_with($errorMessage, 'SQLSTATE'))
+		{
+			return $errorMessage;
+		}
+
+		if (str_contains($errorMessage, 'UNIQUE constraint'))
+		{
+			return 'An object with the same value already exists';
+		}
+
+		return str_contains($errorMessage, 'no such column') ? 'Unknown field' : 'Invalid or missing data';
+	}
+
+	protected function RequireFields(array $requestBody, array $fields): void
+	{
+		foreach ($fields as $field)
+		{
+			if (!isset($requestBody[$field]))
+			{
+				throw new \DomainException('Missing required field: ' . $field);
+			}
+		}
 	}
 
 	public function FilteredApiResponse(Response $response, Result $data, array $query)
@@ -67,6 +93,11 @@ class BaseApiController extends BaseController
 		{
 			$parts = explode(':', $query['order']);
 
+			if (!preg_match('/^' . self::PATTERN_FIELD . '$/D', $parts[0]))
+			{
+				throw new \DomainException('Invalid sort column');
+			}
+
 			if (count($parts) == 1)
 			{
 				$data = $data->orderBy($parts[0]);
@@ -75,7 +106,7 @@ class BaseApiController extends BaseController
 			{
 				if ($parts[1] != 'asc' && $parts[1] != 'desc')
 				{
-					throw new \Exception('Invalid sort order ' . $parts[1]);
+					throw new \DomainException('Invalid sort order ' . $parts[1]);
 				}
 
 				$data = $data->orderBy($parts[0], $parts[1]);
@@ -100,7 +131,7 @@ class BaseApiController extends BaseController
 
 			if (!array_key_exists('field', $matches) || !array_key_exists('op', $matches) || !array_key_exists('value', $matches))
 			{
-				throw new \Exception('Invalid query');
+				throw new \DomainException('Invalid query');
 			}
 
 			$sqlOrNull = '';
@@ -155,7 +186,7 @@ class BaseApiController extends BaseController
 	}
 
 	private static $htmlPurifierInstance = null;
-	protected function GetParsedAndFilteredRequestBody($request)
+	protected function GetParsedAndFilteredRequestBody($request, bool $bodyOptional = false)
 	{
 		if ($request->getHeaderLine('Content-Type') != 'application/json')
 		{
@@ -178,22 +209,39 @@ class BaseApiController extends BaseController
 		}
 
 		$requestBody = $request->getParsedBody();
+		if ($requestBody === null && $bodyOptional)
+		{
+			return null;
+		}
+		if (!is_array($requestBody))
+		{
+			throw new HttpException($request, 'Request body must be a JSON object', 400);
+		}
+
 		foreach ($requestBody as $key => &$value)
 		{
 			// HTMLPurifier removes boolean values (true/false) and arrays, so explicitly keep them
 			// Maybe also possible through HTMLPurifier config (http://htmlpurifier.org/live/configdoc/plain.html)
 			if (!is_bool($value) && !is_array($value))
 			{
-				$value = self::$htmlPurifierInstance->purify($value);
-
-				// Allow some special chars
-				// Maybe also possible through HTMLPurifier config (http://htmlpurifier.org/live/configdoc/plain.html)
-				$value = str_replace('&amp;', '&', $value);
-				$value = str_replace('&gt;', '>', $value);
-				$value = str_replace('&lt;', '<', $value);
+				$value = $this->PurifyHtml($value);
 			}
 		}
 
 		return $requestBody;
+	}
+
+	private function PurifyHtml($value): string
+	{
+		$parts = preg_split('/(<[^>]*>)/', self::$htmlPurifierInstance->purify($value), -1, PREG_SPLIT_DELIM_CAPTURE);
+
+		// Allow some special chars, but only in text (odd parts are tags) and never where `<` would start a tag
+		for ($i = 0; $i < count($parts); $i += 2)
+		{
+			$parts[$i] = str_replace(['&amp;', '&gt;'], ['&', '>'], $parts[$i]);
+			$parts[$i] = preg_replace('/&lt;(?=[\s\d=-])/', '<', $parts[$i]);
+		}
+
+		return implode('', $parts);
 	}
 }

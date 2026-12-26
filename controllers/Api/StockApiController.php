@@ -686,7 +686,14 @@ class StockApiController extends BaseApiController
 
 	public function LocationStockEntries(Request $request, Response $response, array $args)
 	{
-		return $this->FilteredApiResponse($response, StockService::GetInstance()->GetLocationStockEntries($args['locationId']), $request->getQueryParams());
+		try
+		{
+			return $this->FilteredApiResponse($response, StockService::GetInstance()->GetLocationStockEntries($args['locationId']), $request->getQueryParams());
+		}
+		catch (\Exception $ex)
+		{
+			return $this->GenericErrorResponse($response, $ex->getMessage());
+		}
 	}
 
 	public function ProductStockLocations(Request $request, Response $response, array $args)
