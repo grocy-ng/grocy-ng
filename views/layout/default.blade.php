@@ -83,11 +83,9 @@
 	<link href="{{ $U('/css/grocy.css?v=', true) }}{{ $version }}"
 		rel="stylesheet">
 
-	@if(boolval($userSettings['night_mode_enabled_internal']))
 	<link id="night-mode-stylesheet"
 		href="{{ $U('/css/grocy_night_mode.css?v=', true) }}{{ $version }}"
 		rel="stylesheet">
-	@endif
 
 	@stack('pageStyles')
 
@@ -130,6 +128,7 @@
 </head>
 
 <body class="fixed-nav @if(boolval($userSettings['night_mode_enabled_internal'])) night-mode @endif @if($embedded) embedded @endif">
+	<script>if (!["on", "off"].includes(Grocy.UserSettings.night_mode)) document.body.classList.toggle("night-mode", matchMedia("(prefers-color-scheme: dark)").matches);</script>
 	@if(!$embedded)
 	<nav id="mainNav"
 		class="navbar navbar-expand-lg navbar-light fixed-top">
