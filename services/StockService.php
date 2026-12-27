@@ -403,7 +403,7 @@ class StockService extends BaseService
 		}
 	}
 
-	public function ConsumeProduct(int $productId, float $amount, bool $spoiled, $transactionType, $specificStockEntryId = 'default', $recipeId = null, $locationId = null, &$transactionId = null, $allowSubproductSubstitution = false, $consumeExactAmount = false)
+	public function ConsumeProduct(int $productId, float $amount, bool $spoiled, $transactionType, $specificStockEntryId = 'any', $recipeId = null, $locationId = null, &$transactionId = null, $allowSubproductSubstitution = false, $consumeExactAmount = false)
 	{
 		if (!$this->ProductExists($productId))
 		{
@@ -441,24 +441,13 @@ class StockService extends BaseService
 
 		if ($transactionType === self::TRANSACTION_TYPE_CONSUME || $transactionType === self::TRANSACTION_TYPE_INVENTORY_CORRECTION)
 		{
-			$potentialStockEntries = $this->GetProductStockEntries($productId, $locationId, false, $allowSubproductSubstitution);
+			$potentialStockEntries = $this->GetProductStockEntries($productId, $locationId, false, $allowSubproductSubstitution, $specificStockEntryId);
 
-			if ($specificStockEntryId !== 'default')
-			{
-				$potentialStockEntries = FindAllObjectsInArrayByPropertyValue($potentialStockEntries, 'stock_id', $specificStockEntryId);
-			}
+			$productStockAmountTotal = array_sum(array_column($potentialStockEntries->fetchAll(), '__amount_resolved'));
 
-			if ($locationId === null)
-			{
-				$productStockAmountTotal = $this->DB->stock()->where('product_id = :1', $productId)->sum('amount');
-			}
-			else
-			{
-				$productStockAmountTotal = $this->DB->stock()->where('product_id = :1 AND location_id = :2', $productId, $locationId)->sum('amount');
-			}
 			if ($amount > $productStockAmountTotal)
 			{
-				throw new \Exception('Amount to be consumed cannot be > current unopened stock amount (if supplied, at the desired location)');
+				throw new \Exception('Amount to be consumed cannot be > current stock amount (if supplied, at the desired location)');
 			}
 
 			if ($transactionId === null)
@@ -905,7 +894,7 @@ class StockService extends BaseService
 		return $returnData;
 	}
 
-	public function GetProductStockEntries(int $productId, $locationId = null, $excludeOpened = false, $allowSubproductSubstitution = false)
+	public function GetProductStockEntries(int $productId, $locationId = null, $excludeOpened = false, $allowSubproductSubstitution = false, $specificStockEntryId = 'any')
 	{
 		$sqlWhereProductId = 'product_id = ' . $productId;
 		if ($allowSubproductSubstitution)
@@ -925,7 +914,37 @@ class StockService extends BaseService
 			$sqlWhereAndLocationId = 'AND location_id = ' . $locationId;
 		}
 
-		return $this->DB->stock_next_use()->where($sqlWhereProductId . ' ' . $sqlWhereAndOpen . ' ' . $sqlWhereAndLocationId);
+		$product = $this->DB->products($productId);
+
+		$amountResolvedSql = '
+		CASE
+			WHEN stock_next_use.product_id = ' . $productId . '
+				THEN amount
+			ELSE amount * 1.0 / COALESCE((
+				SELECT qucr.factor
+				FROM cache__quantity_unit_conversions_resolved qucr
+				JOIN products p
+					ON p.id = qucr.product_id
+				WHERE qucr.product_id = stock_next_use.product_id
+					AND qucr.from_qu_id = ' . (int)$product->qu_id_stock . '
+					AND qucr.to_qu_id = p.qu_id_stock
+				LIMIT 1
+			), 1)
+		END';
+
+		if ($specificStockEntryId == 'any')
+		{
+			return $this->DB->stock_next_use()
+			->select('*, ' . $amountResolvedSql . ' AS __amount_resolved')
+			->where($sqlWhereProductId . ' ' . $sqlWhereAndOpen . ' ' . $sqlWhereAndLocationId);
+		}
+		else
+		{
+			return $this->DB->stock_next_use()
+			->select('*, ' . $amountResolvedSql . ' AS __amount_resolved')
+			->where($sqlWhereProductId . ' ' . $sqlWhereAndOpen . ' ' . $sqlWhereAndLocationId . ' AND stock_id = :1', $specificStockEntryId);
+		}
+
 	}
 
 	public function GetLocationStockEntries($locationId)
@@ -1018,7 +1037,7 @@ class StockService extends BaseService
 		return null;
 	}
 
-	public function OpenProduct(int $productId, float $amount, $locationId = null, $specificStockEntryId = 'default', &$transactionId = null, $allowSubproductSubstitution = false)
+	public function OpenProduct(int $productId, float $amount, $locationId = null, $specificStockEntryId = 'any', &$transactionId = null, $allowSubproductSubstitution = false)
 	{
 		if (!$this->ProductExists($productId))
 		{
@@ -1032,30 +1051,18 @@ class StockService extends BaseService
 			throw new \Exception('Product can\'t be opened');
 		}
 
-		$productDetails = (object)$this->GetProductDetails($productId);
-		$potentialStockEntries = $this->GetProductStockEntries($productId, $locationId, true, $allowSubproductSubstitution);
-
 		if ($product->enable_tare_weight_handling == 1)
 		{
 			throw new \Exception('Opening tare weight handling enabled products is not supported');
 		}
 
-		if ($locationId === null)
-		{
-			$productStockAmountUnopened = $this->DB->stock()->where('product_id = :1 AND open = 0', $productId)->sum('amount');
-		}
-		else
-		{
-			$productStockAmountUnopened = $this->DB->stock()->where('product_id = :1 AND open = 0 AND location_id = :2', $productId, $locationId)->sum('amount');
-		}
+		$potentialStockEntries = $this->GetProductStockEntries($productId, $locationId, true, $allowSubproductSubstitution, $specificStockEntryId);
+
+		$productStockAmountUnopened = array_sum(array_column($potentialStockEntries->fetchAll(), '__amount_resolved'));
+
 		if ($amount > $productStockAmountUnopened)
 		{
-			throw new \Exception('Amount to be opened cannot be > current unopened stock amount (if supplied, at the desired location)');
-		}
-
-		if ($specificStockEntryId !== 'default')
-		{
-			$potentialStockEntries = FindAllObjectsInArrayByPropertyValue($potentialStockEntries, 'stock_id', $specificStockEntryId);
+			throw new \Exception('Amount to be opened cannot be > current unopened stock amount (if supplied, at the desired location)' . $productStockAmountUnopened);
 		}
 
 		if ($transactionId === null)
@@ -1073,6 +1080,7 @@ class StockService extends BaseService
 			$newBestBeforeDate = $stockEntry->best_before_date;
 			if ($product->default_best_before_days_after_open > 0)
 			{
+				$productDetails = (object)$this->GetProductDetails($productId);
 				$newBestBeforeDate = date('Y-m-d', strtotime('+' . $product->default_best_before_days_after_open . ' days'));
 
 				// The new due date should be never > the original due date
@@ -1311,7 +1319,7 @@ class StockService extends BaseService
 		return $result;
 	}
 
-	public function TransferProduct(int $productId, float $amount, int $locationIdFrom, int $locationIdTo, $specificStockEntryId = 'default', &$transactionId = null)
+	public function TransferProduct(int $productId, float $amount, int $locationIdFrom, int $locationIdTo, $specificStockEntryId = 'any', &$transactionId = null)
 	{
 		if (!$this->ProductExists($productId))
 		{
@@ -1339,17 +1347,13 @@ class StockService extends BaseService
 			throw new \Exception('Transferring tare weight enabled products is not yet possible');
 		}
 
-		$productStockAmountAtFromLocation = $this->DB->stock()->where('product_id = :1 AND location_id = :2', $productId, $locationIdFrom)->sum('amount');
-		$potentialStockEntriesAtFromLocation = $this->GetProductStockEntries($productId, $locationIdFrom);
+		$potentialStockEntriesAtFromLocation = $this->GetProductStockEntries($productId, $locationIdFrom, false, false, $specificStockEntryId);
+
+		$productStockAmountAtFromLocation = array_sum(array_column($potentialStockEntriesAtFromLocation->fetchAll(), 'amount'));
 
 		if ($amount > $productStockAmountAtFromLocation)
 		{
 			throw new \Exception('Amount to be transferred cannot be > current stock amount at the source location');
-		}
-
-		if ($specificStockEntryId !== 'default')
-		{
-			$potentialStockEntriesAtFromLocation = FindAllObjectsInArrayByPropertyValue($potentialStockEntriesAtFromLocation, 'stock_id', $specificStockEntryId);
 		}
 
 		if ($transactionId === null)
