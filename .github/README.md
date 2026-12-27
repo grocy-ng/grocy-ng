@@ -16,13 +16,14 @@ The upstream project README stays in [README.md](../README.md) at the repository
 
 - **Built-in Docker support.** The repository has its own [Dockerfile](../Dockerfile) and [Compose file](../compose.yml), and a prebuilt image for `amd64` and `arm64` is on the GitHub container registry.
 - **Easier non-Docker updates with `git pull`.** The [`prebuilt` branch](https://github.com/grocy-ng/grocy-ng/tree/prebuilt) has the PHP and JavaScript dependencies already installed.
-- **Security and API fixes.** Permission checks and input validation that upstream does not have, including these reported issues:
+- **Security, API and UI fixes.** Permission checks, input validation and other fixes that upstream does not have, including these reported issues:
 
 | Upstream issue | Fix | Commits |
 | --- | --- | --- |
 | [grocy/grocy#2997](https://github.com/grocy/grocy/issues/2997) | Invalid API input answers 400 instead of 500, without stack traces or SQL errors | [`c172db3`](https://github.com/grocy-ng/grocy-ng/commit/c172db31), [`0eed6f0`](https://github.com/grocy-ng/grocy-ng/commit/0eed6f0a) |
 | [grocy/grocy#3024](https://github.com/grocy/grocy/issues/3024) | Only the owner or an admin can delete an API key | [`c172db3`](https://github.com/grocy-ng/grocy-ng/commit/c172db31) |
 | [grocy/grocy#3025](https://github.com/grocy/grocy/issues/3025) | Entity-encoded input can no longer store script | [`e0bae77`](https://github.com/grocy-ng/grocy-ng/commit/e0bae770) |
+| grocy/grocy#3037 (deleted, [recovered](https://github.com/grocy-ng/drama/blob/main/grocy-grocy-issue-3037.md)) | Dialogs no longer flash light before turning dark | [`2a1d025`](https://github.com/grocy-ng/grocy-ng/commit/2a1d0259) |
 
 ## Setup
 
