@@ -93,7 +93,7 @@ function CheckNightMode()
 		}
 		else if (Grocy.UserSettings.night_mode == "follow-system")
 		{
-			Grocy.UserSettings.night_mode_enabled_internal = window.matchMedia("(prefers-color-scheme: dark)").matches;
+			Grocy.UserSettings.night_mode_enabled_internal = (window.frameElement ? parent : window).matchMedia("(prefers-color-scheme: dark)").matches;
 		}
 	}
 
