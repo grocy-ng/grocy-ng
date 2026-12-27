@@ -14,6 +14,7 @@ The upstream project README stays in [README.md](../README.md) at the repository
 
 ## What this fork changes
 
+- **Maintainers without an attitude.** Cf. the [community feedback on Grocy's maintainer](https://github.com/grocy-ng/drama) for more information.
 - **Built-in Docker support.** The repository has its own [Dockerfile](../Dockerfile) and [Compose file](../compose.yml), and a prebuilt image for `amd64` and `arm64` is on the GitHub container registry.
 - **Easier non-Docker updates with `git pull`.** The [`prebuilt` branch](https://github.com/grocy-ng/grocy-ng/tree/prebuilt) has the PHP and JavaScript dependencies already installed.
 - **Security, API and UI fixes.** Permission checks, input validation and other fixes that upstream does not have, including these reported issues:
