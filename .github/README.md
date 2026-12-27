@@ -23,7 +23,7 @@ The upstream project README stays in [README.md](../README.md) at the repository
 | [grocy/grocy#2997](https://github.com/grocy/grocy/issues/2997) | Invalid API input answers 400 instead of 500, without stack traces or SQL errors | [`c172db3`](https://github.com/grocy-ng/grocy-ng/commit/c172db31), [`0eed6f0`](https://github.com/grocy-ng/grocy-ng/commit/0eed6f0a) |
 | [grocy/grocy#3024](https://github.com/grocy/grocy/issues/3024) | Only the owner or an admin can delete an API key | [`c172db3`](https://github.com/grocy-ng/grocy-ng/commit/c172db31) |
 | [grocy/grocy#3025](https://github.com/grocy/grocy/issues/3025) | Entity-encoded input can no longer store script | [`e0bae77`](https://github.com/grocy-ng/grocy-ng/commit/e0bae770) |
-| grocy/grocy#3037 (deleted, [recovered](https://github.com/grocy-ng/drama/blob/main/grocy-grocy-issue-3037.md)) | Dialogs no longer flash light before turning dark | [`2a1d025`](https://github.com/grocy-ng/grocy-ng/commit/2a1d0259) |
+| grocy/grocy#3037 (deleted, [recovered](https://github.com/grocy-ng/drama/blob/main/grocy-grocy-issue-3037.md)) | Dialogs no longer flash light before turning dark | [`eb842ef`](https://github.com/grocy-ng/grocy-ng/commit/eb842ef) |
 
 ## Setup
 
